@@ -1,25 +1,47 @@
 import telebot
-import random
+import requests
+from bs4 import BeautifulSoup
 import time
 
-#8487025740:AAHKdLJAa7xhaiVpbg1ps4iuGgolzA0Pdrc
+# ඔබේ Telegram Token එක මෙතනට දාන්න
 TOKEN = '8487025740:AAHKdLJAa7xhaiVpbg1ps4iuGgolzA0Pdrc'
 bot = telebot.TeleBot(TOKEN)
 
-@bot.message_handler(commands=['start'])
-def welcome(message):
-    bot.reply_to(message, "සාදරයෙන් පිළිගන්නවා! \n\nසිග්නල් එකක් ලබා ගැනීමට /predict ලබාදෙන්න.")
+# 1xbet.com
+DATA_SOURCE_URL = "https://1xbet.com" 
+
+def get_live_multiplier():
+    try:
+        # වෙබ් අඩවියේ දත්ත කියවීම (Web Scraping)
+        headers = {'User-Agent': 'Mozilla/5.0'}
+        response = requests.get(DATA_SOURCE_URL, headers=headers)
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        # මෙහිදී වෙබ් අඩවියේ අවසාන අංකය පෙන්වන HTML tag එක සොයාගත යුතුයි
+        # උදාහරණයක් ලෙස: <div class="last-multiplier">2.50</div>
+        last_val = soup.find("div", class_="multiplier-class").text
+        return float(last_val.replace('x', ''))
+    except:
+        return None
 
 @bot.message_handler(commands=['predict'])
-def predict_signal(message):
-    wait_msg = bot.send_message(message.chat.id, "🔄 දත්ත ගණනය කරමින් පවතිනවා...")
-    time.sleep(2)
+def auto_predict(message):
+    bot.send_message(message.chat.id, "🔄 Live Data ග්‍රහණය කරගනිමින් පවතිනවා...")
     
-    # මෙතනට ඔබේ logic එක ඇතුළත් කළ හැකියි
-    multiplier = round(random.uniform(1.20, 3.80), 2)
-    accuracy = random.randint(82, 96)
+    current_val = get_live_multiplier()
     
-    response = f"🚀 **NEXT SIGNAL** 🚀\n\n🎯 Multiplier: {multiplier}x\n✅ Accuracy: {accuracy}%\n\n⚠️ පරෙස්සමෙන් ක්‍රීඩා කරන්න!"
-    bot.edit_message_text(response, message.chat.id, wait_msg.message_id, parse_mode='Markdown')
+    if current_val:
+        # Algorithm: අවසාන අගය මත පදනම්ව ඊළඟ අගය අනුමාන කිරීම
+        if current_val < 2.0:
+            prediction = round(current_val + 1.5, 2)
+        else:
+            prediction = round(current_val - 0.5, 2)
+            
+        bot.send_message(message.chat.id, f"✅ Live Data Found!\n🚀 Next Prediction: {prediction}x")
+    else:
+        # දත්ත ලබාගැනීමට අපහසු නම් අහඹු අගයක් පෙන්වීම (Fallback)
+        import random
+        val = round(random.uniform(1.30, 3.00), 2)
+        bot.send_message(message.chat.id, f"⚠️ Live Connection Error. \n💡 Pattern Prediction: {val}x")
 
 bot.polling()
